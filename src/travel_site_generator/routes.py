@@ -73,14 +73,11 @@ class LegWrapper:
     def to_destination(self) -> routing_v2.Waypoint:
         return self._stop_to_waypoint(self.leg.destination)
 
-    def to_departure_time(self) -> datetime.datetime | None:
-        if self.leg.mode_of_transport in [ModeOfTransport.CAR, ModeOfTransport.FOOT]:
-            return None
-
+    @staticmethod
+    def _stop_to_datetime(stop: Stop, time: datetime.time) -> datetime.datetime:
         # TODO: Pick a date with the same day as the journey
-        date = self.leg.origin.date - datetime.timedelta(days=1)
-        time = self.leg.origin.time or datetime.time(10)
-        tzinfo = self.leg.origin.place.tzinfo
+        date = stop.date - datetime.timedelta(days=1)
+        tzinfo = stop.place.tzinfo
 
         return datetime.datetime(
             year=date.year,
@@ -92,24 +89,31 @@ class LegWrapper:
             tzinfo=tzinfo,
         )
 
-    def to_arrival_time(self) -> datetime.datetime | None:
-        if self.leg.mode_of_transport in [ModeOfTransport.CAR, ModeOfTransport.FOOT]:
-            return None
+    def to_departure_and_arrival_times(
+        self,
+    ) -> tuple[datetime.datetime | None, datetime.datetime | None]:
+        if self.to_travel_mode() != routing_v2.RouteTravelMode.TRANSIT:
+            # The Routes API only allows past timestamps for TRANSIT; DRIVE
+            # requires future dates with traffic-aware routing, and
+            # WALK/BICYCLE reject timestamps entirely.
+            return None, None
 
-        # TODO: Pick a date with the same day as the journey
-        date = self.leg.destination.date - datetime.timedelta(days=1)
-        time = self.leg.destination.time or datetime.time(10)
-        tzinfo = self.leg.destination.place.tzinfo
+        departure_time = self.leg.origin.time
+        arrival_time = self.leg.destination.time
 
-        return datetime.datetime(
-            year=date.year,
-            month=date.month,
-            day=date.day,
-            hour=time.hour,
-            minute=time.minute,
-            second=time.second,
-            tzinfo=tzinfo,
-        )
+        if departure_time is not None and arrival_time is not None:
+            logger.warning(
+                "Both departure and arrival times set for %s; using departure time only",
+                self.leg,
+            )
+
+        if departure_time is not None:
+            return self._stop_to_datetime(self.leg.origin, departure_time), None
+
+        if arrival_time is not None:
+            return None, self._stop_to_datetime(self.leg.destination, arrival_time)
+
+        return self._stop_to_datetime(self.leg.origin, datetime.time(10)), None
 
     def to_travel_mode(self) -> routing_v2.RouteTravelMode:
         match self.leg.mode_of_transport:
@@ -176,10 +180,9 @@ class RouteFetcher:
 
         origin = leg_wrapper.to_origin()
         destination = leg_wrapper.to_destination()
-        departure_time = leg_wrapper.to_departure_time()
-        arrival_time = leg_wrapper.to_arrival_time()
         travel_mode = leg_wrapper.to_travel_mode()
         transit_preferences = leg_wrapper.to_transit_preferences()
+        departure_time, arrival_time = leg_wrapper.to_departure_and_arrival_times()
 
         request = routing_v2.ComputeRoutesRequest(
             origin=origin,
