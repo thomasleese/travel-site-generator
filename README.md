@@ -14,7 +14,7 @@ A static site generator for creating interactive travel journals with maps, time
 
 ### Prerequisites
 
-- Python 3.14 or higher
+- Python 3.15 or higher
 - [uv](https://github.com/astral-sh/uv) (recommended) or pip
 
 ### Install from source
