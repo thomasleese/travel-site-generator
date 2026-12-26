@@ -111,61 +111,56 @@ class LegWrapper:
             tzinfo=tzinfo,
         )
 
-    def to_travel_mode_and_transit_preferences(
-        self,
-    ) -> tuple[routing_v2.RouteTravelMode, routing_v2.TransitPreferences | None]:
+    def to_travel_mode(self) -> routing_v2.RouteTravelMode:
         match self.leg.mode_of_transport:
             case ModeOfTransport.BICYCLE:
-                return routing_v2.RouteTravelMode.BICYCLE, None
-            case ModeOfTransport.BUS:
-                return (
-                    routing_v2.RouteTravelMode.TRANSIT,
-                    routing_v2.TransitPreferences(
-                        allowed_travel_modes=[
-                            routing_v2.TransitPreferences.TransitTravelMode.BUS
-                        ]
-                    ),
-                )
-            case ModeOfTransport.CAR:
-                return routing_v2.RouteTravelMode.DRIVE, None
-            case ModeOfTransport.FERRY:
-                return routing_v2.RouteTravelMode.TRANSIT, None
+                return routing_v2.RouteTravelMode.BICYCLE
+            case (
+                ModeOfTransport.BUS
+                | ModeOfTransport.FERRY
+                | ModeOfTransport.METRO
+                | ModeOfTransport.TRAIN
+                | ModeOfTransport.TRAM
+            ):
+                return routing_v2.RouteTravelMode.TRANSIT
+            case ModeOfTransport.CAR | ModeOfTransport.MOTORCYCLE:
+                return routing_v2.RouteTravelMode.DRIVE
             case ModeOfTransport.FOOT:
-                return routing_v2.RouteTravelMode.WALK, None
-            case ModeOfTransport.METRO:
-                return (
-                    routing_v2.RouteTravelMode.TRANSIT,
-                    routing_v2.TransitPreferences(
-                        allowed_travel_modes=[
-                            routing_v2.TransitPreferences.TransitTravelMode.SUBWAY
-                        ]
-                    ),
-                )
-            case ModeOfTransport.MOTORCYCLE:
-                return routing_v2.RouteTravelMode.DRIVE, None
-            case ModeOfTransport.TRAIN:
-                return (
-                    routing_v2.RouteTravelMode.TRANSIT,
-                    routing_v2.TransitPreferences(
-                        allowed_travel_modes=[
-                            routing_v2.TransitPreferences.TransitTravelMode.TRAIN,
-                            routing_v2.TransitPreferences.TransitTravelMode.RAIL,
-                        ]
-                    ),
-                )
-            case ModeOfTransport.TRAM:
-                return (
-                    routing_v2.RouteTravelMode.TRANSIT,
-                    routing_v2.TransitPreferences(
-                        allowed_travel_modes=[
-                            routing_v2.TransitPreferences.TransitTravelMode.LIGHT_RAIL
-                        ]
-                    ),
-                )
+                return routing_v2.RouteTravelMode.WALK
             case _:
                 raise ValueError(
-                    f"Unsupported mode of transport: {self.mode_of_transport}"
+                    f"Unsupported mode of transport: {self.leg.mode_of_transport}"
                 )
+
+    def to_transit_preferences(self) -> routing_v2.TransitPreferences | None:
+        match self.leg.mode_of_transport:
+            case ModeOfTransport.BUS:
+                return routing_v2.TransitPreferences(
+                    allowed_travel_modes=[
+                        routing_v2.TransitPreferences.TransitTravelMode.BUS
+                    ]
+                )
+            case ModeOfTransport.METRO:
+                return routing_v2.TransitPreferences(
+                    allowed_travel_modes=[
+                        routing_v2.TransitPreferences.TransitTravelMode.SUBWAY
+                    ]
+                )
+            case ModeOfTransport.TRAIN:
+                return routing_v2.TransitPreferences(
+                    allowed_travel_modes=[
+                        routing_v2.TransitPreferences.TransitTravelMode.TRAIN,
+                        routing_v2.TransitPreferences.TransitTravelMode.RAIL,
+                    ]
+                )
+            case ModeOfTransport.TRAM:
+                return routing_v2.TransitPreferences(
+                    allowed_travel_modes=[
+                        routing_v2.TransitPreferences.TransitTravelMode.LIGHT_RAIL
+                    ]
+                )
+            case _:
+                return None
 
 
 type Routes = dict[Leg, Route]
@@ -183,9 +178,8 @@ class RouteFetcher:
         destination = leg_wrapper.to_destination()
         departure_time = leg_wrapper.to_departure_time()
         arrival_time = leg_wrapper.to_arrival_time()
-        travel_mode, transit_preferences = (
-            leg_wrapper.to_travel_mode_and_transit_preferences()
-        )
+        travel_mode = leg_wrapper.to_travel_mode()
+        transit_preferences = leg_wrapper.to_transit_preferences()
 
         request = routing_v2.ComputeRoutesRequest(
             origin=origin,
