@@ -6,14 +6,14 @@ readme = "README.md"
 authors = [
     { name = "Thomas Leese", email = "thomas@leese.io" }
 ]
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 dependencies = [
-    "cachetout>=0.1.0",
+    "cachetout>=0.3.2",
     "geopy>=2.4.1",
     "google-maps-routing>=0.10.0",
     "httpx>=0.28.1",
     "jinja2>=3.1.6",
-    "joml>=0.2.0",
+    "joml>=0.2.1",
     "mistune>=3.2.0",
     "polyline>=2.0.4",
     "python-frontmatter>=1.1.0",
